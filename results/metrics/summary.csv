@@ -1,0 +1,3 @@
+video,frames,iou,precision,recall,f1,ms_per_frame,fps
+night,10,0.0000,0.0000,1.0000,0.0000,42.0773,23.7658
+shadow,10,0.2306,0.2819,0.3264,0.2976,14.7084,67.9884

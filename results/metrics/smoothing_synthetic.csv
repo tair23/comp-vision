@@ -1,0 +1,4 @@
+smoothing,response_90_frames,noise_ratio,holds_10_missing
+none,0,1.0000,нет
+ma,7,0.3342,да
+kalman,4,0.4503,да

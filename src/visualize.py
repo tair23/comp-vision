@@ -54,9 +54,24 @@ def _fit(img, width):
     return cv2.resize(to_bgr(img), (width, int(round(h * width / w))), interpolation=cv2.INTER_AREA)
 
 
+def _fit_cell(img, width, height):
+    """Вписывает картинку в ячейку width x height с сохранением пропорций (поля чёрные)."""
+    img = to_bgr(img)
+    h, w = img.shape[:2]
+    s = min(width / w, height / h)
+    small = cv2.resize(img, (max(1, int(w * s)), max(1, int(h * s))), interpolation=cv2.INTER_AREA)
+    cell = np.zeros((height, width, 3), dtype=np.uint8)
+    y0, x0 = (height - small.shape[0]) // 2, (width - small.shape[1]) // 2
+    cell[y0:y0 + small.shape[0], x0:x0 + small.shape[1]] = small
+    return cell
+
+
 def make_grid(items, cols=3, cell_width=480):
-    """items — список (подпись, изображение). Склеивает в сетку cols столбцов."""
-    cells = [put_label(_fit(img, cell_width), title, scale=0.6) for title, img in items]
+    """items — список (подпись, изображение). Склеивает в сетку cols столбцов.
+    Высота ячейки — по пропорциям первой картинки, остальные вписываются с полями."""
+    first = items[0][1]
+    cell_h = int(round(first.shape[0] * cell_width / first.shape[1]))
+    cells = [put_label(_fit_cell(img, cell_width, cell_h), title, scale=0.6) for title, img in items]
     h, w = cells[0].shape[:2]
     while len(cells) % cols:
         cells.append(np.zeros((h, w, 3), dtype=np.uint8))
@@ -67,6 +82,89 @@ def make_grid(items, cols=3, cell_width=480):
 def before_after(before, after):
     """Сравнение «до/после» бок о бок."""
     return np.hstack([put_label(before, "Before"), put_label(after, "After")])
+
+
+# ------------------------- полоса движения (РК2) -------------------------
+
+LANE_FILL = (0, 200, 0)        # заливка полосы
+LANE_LINE = (0, 255, 255)      # найденная линия (жёлтая)
+LANE_INFERRED = (0, 140, 255)  # достроенная по ширине полосы (оранжевая)
+
+
+def _curve_pts(line, h, n=30):
+    ys = np.linspace(0, h - 1, n)
+    return np.stack([line.x(ys), ys], axis=1)
+
+
+def draw_lane(frame, lane, bev):
+    """Полоса в исходном кадре: заливка между линиями, линии, центр полосы и машины.
+    Кривые строятся в виде сверху и переносятся в кадр обратным преобразованием Minv."""
+    out = frame.copy()
+    if lane is None or lane.left is None:
+        return out
+    h = bev.out_h
+    left = bev.to_frame(_curve_pts(lane.left, h))
+    right = bev.to_frame(_curve_pts(lane.right, h))
+    poly = np.vstack([left, right[::-1]]).astype(np.int32)
+    fill = out.copy()
+    cv2.fillPoly(fill, [poly], LANE_FILL)
+    out = cv2.addWeighted(fill, 0.3, out, 0.7, 0)
+    for line, pts in ((lane.left, left), (lane.right, right)):
+        color = LANE_INFERRED if line.inferred else LANE_LINE
+        cv2.polylines(out, [pts.astype(np.int32)], False, color, 3, cv2.LINE_AA)
+    # центр полосы (белый) и центр машины (пурпурный) у нижнего края вида сверху
+    y = h - 1
+    lane_c = bev.to_frame([[(lane.left.x(y) + lane.right.x(y)) / 2, y]])[0]
+    car_c = bev.to_frame([[bev.vehicle_x, y]])[0]
+    cv2.circle(out, tuple(int(v) for v in lane_c), 6, (255, 255, 255), -1, cv2.LINE_AA)
+    cv2.circle(out, tuple(int(v) for v in car_c), 6, (255, 0, 255), -1, cv2.LINE_AA)
+    cv2.line(out, tuple(int(v) for v in lane_c), tuple(int(v) for v in car_c), (255, 0, 255), 2)
+    return out
+
+
+def lane_text(lane):
+    """Подписи для кадра (латиницей: cv2.putText не умеет кириллицу)."""
+    if lane is None or lane.offset_m is None:
+        return ["Lane: not found"]
+    side = "right" if lane.offset_m > 0 else "left"
+    lines = [f"Offset: {abs(lane.offset_m):.2f} m {side}", f"Lane lines: {lane.status}"]
+    if lane.radius_m is not None:
+        lines.append("Curve R: straight" if lane.radius_m > 2000 else f"Curve R: {lane.radius_m:.0f} m")
+    return lines
+
+
+def bev_view(lane, bev):
+    """Вид сверху: маска, окна/отрезки поиска, сырые (серые) и сглаженные линии."""
+    view = cv2.cvtColor(lane.warped, cv2.COLOR_GRAY2BGR) // 2
+    for x1, y1, x2, y2 in lane.debug.get("windows", []):
+        cv2.rectangle(view, (x1, y1), (x2, y2), (0, 255, 0), 1)
+    for x1, y1, x2, y2 in lane.debug.get("segments", []):
+        cv2.line(view, (x1, y1), (x2, y2), (255, 0, 0), 2)
+    h = bev.out_h
+    for line in lane.raw:
+        if line is not None:
+            cv2.polylines(view, [_curve_pts(line, h).astype(np.int32)], False, (160, 160, 160), 2)
+    for line in (lane.left, lane.right):
+        if line is not None:
+            color = LANE_INFERRED if line.inferred else LANE_LINE
+            cv2.polylines(view, [_curve_pts(line, h).astype(np.int32)], False, color, 2, cv2.LINE_AA)
+    x = int(round(bev.vehicle_x))
+    cv2.line(view, (x, h - 40), (x, h - 1), (255, 0, 255), 3)
+    return view
+
+
+def add_inset(frame, inset, width_frac=0.22, margin=8):
+    """Маленькая картинка (вид сверху) в правом верхнем углу кадра."""
+    out = frame.copy()
+    fw = out.shape[1]
+    w = max(60, int(fw * width_frac))
+    h = int(inset.shape[0] * w / inset.shape[1])
+    h = min(h, out.shape[0] - 2 * margin)
+    small = cv2.resize(to_bgr(inset), (w, h), interpolation=cv2.INTER_AREA)
+    x0 = fw - w - margin
+    out[margin:margin + h, x0:x0 + w] = small
+    cv2.rectangle(out, (x0, margin), (x0 + w, margin + h), (255, 255, 255), 1)
+    return out
 
 
 # ---------------------------- графики ---------------------------------

@@ -6,6 +6,8 @@
 
 На вход подаётся видео с регистратора, на выходе для каждого кадра получается бинарная маска пикселей дорожной разметки (белой и жёлтой), видео с наложенной маской и количественная оценка качества.
 
+**РК2.** Поверх маски ищется полоса движения: кадр переводится в вид сверху (`warpPerspective`), левая и правая границы полосы находятся линиями Хафа или скользящими окнами с полиномом 2-й степени (повороты), сглаживаются между кадрами (скользящее среднее или фильтр Калмана), и считается отклонение машины от центра полосы в метрах. Подробный отчёт — [REPORT_RK2.md](REPORT_RK2.md).
+
 ## Запуск
 
 ```bash
@@ -14,16 +16,21 @@ venv\Scripts\activate            # Windows (Linux/Mac: source venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-Видео кладутся в `data/` с понятными именами: `day.mp4`, `night.mp4`, `snow.mp4`, `glare.mp4`.
+Видео кладутся в `data/` (в git их нет, слишком большие): `shadow.mp4` (день, солнце и тени, повороты), `rain.mp4` (пасмурно, мокрый асфальт), `night.mp4` (ночь), `snow.mp4` (снег на дороге).
 
 ```bash
-python src/pipeline.py --input data/day.mp4             # results/day_out.mp4 — видео с маской
-python src/pipeline.py --input data/day.mp4 --debug     # results/day_debug.mp4 — сетка всех 9 этапов
-python src/pipeline.py --input data/day.mp4 --show      # окно в реальном времени (q — выход)
-python src/pipeline.py --input data/day.mp4 --frame 150 # results/day_frame150/ — этапы одного кадра
+python src/pipeline.py --input data/shadow.mp4              # results/shadow_out.mp4 — маска, полоса, смещение
+python src/pipeline.py --input data/shadow.mp4 --debug      # results/shadow_debug.mp4 — сетка всех этапов
+python src/pipeline.py --input data/shadow.mp4 --show       # окно в реальном времени (q — выход)
+python src/pipeline.py --input data/shadow.mp4 --frame 150  # results/shadow_frame150/ — этапы одного кадра
+python src/pipeline.py --input data/shadow.mp4 --method poly --smoothing ma  # полином (повороты) и скользящее среднее
+python src/pipeline.py --input data/rain.mp4 --no-lanes     # только сегментация, как в РК1
+python src/birdseye.py --input data/shadow.mp4 --frame 115  # подобрать трапецию вида сверху
 ```
 
-Все параметры (пороги, ROI, размеры ядер) лежат в `configs/config.yaml`. Для отдельного видео их можно переопределить в `configs/videos/<имя видео>.yaml` (например, ROI под другую камеру), файл подхватывается автоматически.
+На выходном кадре: зелёная маска разметки, полупрозрачная заливка полосы, жёлтые найденные линии (оранжевая — достроенная по ширине полосы), белая точка — центр полосы, пурпурная — центр машины, вверху слева смещение в метрах, вверху справа вид сверху.
+
+Все параметры (пороги, ROI, размеры ядер, трапеция вида сверху, параметры полосы и сглаживания) лежат в `configs/config.yaml`. Для отдельного видео их можно переопределить в `configs/videos/<имя видео>.yaml` (например, ROI и трапецию под другую камеру), файл подхватывается автоматически.
 
 Длинное видео можно обработать кусками: `--start 60 --max-frames 900` — 30 секунд начиная с первой минуты.
 
@@ -34,12 +41,16 @@ configs/config.yaml     все параметры
 configs/videos/         настройки под конкретные видео (ROI и т.п.)
 src/preprocessing.py    resize, Gaussian blur, CLAHE, ROI
 src/segmentation.py     top-hat + Оцу, цвет в HLS, Собель, подтверждение краями
-src/postprocess.py      морфология, фильтр контуров, сглаживание по времени, Хаф
+src/postprocess.py      морфология, фильтр контуров, сглаживание маски по времени
+src/birdseye.py         РК2: вид сверху (getPerspectiveTransform / warpPerspective), калибровка
+src/lanes.py            РК2: линии Хафа и полином, скользящее среднее и Калман, смещение, радиус
 src/pipeline.py         сборка пайплайна, обработка видео, CLI
 src/evaluate.py         IoU / precision / recall, абляция, устойчивость, FPS
-src/visualize.py        наложение маски, сетка этапов, до/после, графики
-annotations/            ручная разметка кадров для оценки
-results/                видео, картинки, метрики
+src/lane_eval.py        РК2: метрики полосы, ручная проверка кадров, устойчивость к помехам
+src/visualize.py        наложение маски и полосы, вид сверху, сетка этапов, графики
+src/label.py            ручная разметка масок полигонами
+annotations/            ручная разметка масок и ручная проверка полосы (review/)
+results/                картинки и метрики (видео в git не попадают)
 ```
 
 ## Пайплайн и обоснование методов
@@ -63,7 +74,18 @@ results/                видео, картинки, метрики
 
 **Почему классика, а не нейросеть.** Не нужны обучение и размеченный датасет, каждый шаг интерпретируем, работает в реальном времени на CPU. Минус: хуже справляется со сложными сценами (снег на разметке, стёртая краска, плотный трафик).
 
-## Оценка качества
+## Оценка полосы (РК2)
+
+```bash
+python src/evaluate.py lanes              # 4 видео × (hough, poly) × (none, ma, kalman) + кадры для проверки
+python src/evaluate.py review             # ручная проверка 50 кадров на видео (y — верно, n — неверно)
+python src/evaluate.py review-summary     # доля кадров с верно найденной разметкой
+python src/evaluate.py lanes-robustness   # шум, темнота, засветка, блик, размытие, перекрытие
+```
+
+Участок каждого видео для оценки задан в `configs/videos/<имя>.yaml` (`evaluation: start, frames`). Результаты: `results/metrics/lanes_summary.csv`, `review_summary.csv`, `lanes_robustness.csv` и графики `lanes_*.png`, `offset_*.png`. Описание метрик и выводы — в [REPORT_RK2.md](REPORT_RK2.md).
+
+## Оценка сегментации (РК1)
 
 ```bash
 # 1. Вытащить кадры для ручной разметки (10 штук через каждые 30 кадров)

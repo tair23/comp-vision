@@ -1,0 +1,5 @@
+video,frames,hough_correct_pct,poly_correct_pct
+shadow,50,86.0000,82.0000
+rain,50,24.0000,18.0000
+night,50,58.0000,48.0000
+snow,50,2.0000,2.0000

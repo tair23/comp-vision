@@ -16,6 +16,12 @@
 
   4) Метрики без разметки (FPS, стабильность маски между кадрами):
        python src/evaluate.py stats
+
+  РК2 (полоса движения, см. src/lane_eval.py):
+       python src/evaluate.py lanes              # 2 метода × 3 сглаживания на всех видео
+       python src/evaluate.py review             # ручная проверка 50 кадров на видео
+       python src/evaluate.py review-summary     # итог ручной проверки
+       python src/evaluate.py lanes-robustness   # устойчивость к помехам
 """
 import argparse
 import csv
@@ -404,9 +410,11 @@ def main():
     p.add_argument("--videos", nargs="*", help="по умолчанию — все видео в data/")
     p.add_argument("--max-frames", type=int, default=300)
 
+    import lane_eval                       # команды РК2: lanes, review, review-summary, lanes-robustness
+    commands = {"extract": cmd_extract, "eval": cmd_eval,
+                "robustness": cmd_robustness, "stats": cmd_stats, **lane_eval.register(sub)}
     args = ap.parse_args()
-    {"extract": cmd_extract, "eval": cmd_eval,
-     "robustness": cmd_robustness, "stats": cmd_stats}[args.cmd](args, args.config)
+    commands[args.cmd](args, args.config)
 
 
 if __name__ == "__main__":

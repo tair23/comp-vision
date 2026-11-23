@@ -221,3 +221,6 @@ __marimo__/
 data/
 
 results/*.mp4
+# РК2: кадры для ручной проверки пересоздаются командой `python src/evaluate.py lanes`,
+# в git хранятся только оценки annotations/review/*/labels.csv
+annotations/review/*/images/

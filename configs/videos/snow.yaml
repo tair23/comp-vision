@@ -11,3 +11,14 @@ segmentation:
 postprocess:
   open_kernel: 1             # без opening: тонкий пунктир иначе стирается
   min_area: 15
+birdseye:
+  src:
+    - [0.05, 0.64]
+    - [0.45, 0.52]
+    - [0.66, 0.52]
+    - [1.05, 0.64]
+lanes:
+  lane_width_frac: 0.30
+evaluation:
+  start: 0
+  frames: 1800

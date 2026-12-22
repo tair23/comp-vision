@@ -107,7 +107,7 @@ def draw_lane(frame, lane, bev):
     right = bev.to_frame(_curve_pts(lane.right, h))
     poly = np.vstack([left, right[::-1]]).astype(np.int32)
     fill = out.copy()
-    cv2.fillPoly(fill, [poly], LANE_FILL)
+    cv2.fillPoly(fill, [poly], LANE_FILL if lane.reliable else (150, 150, 150))   # серый — не уверены
     out = cv2.addWeighted(fill, 0.3, out, 0.7, 0)
     for line, pts in ((lane.left, left), (lane.right, right)):
         color = LANE_INFERRED if line.inferred else LANE_LINE
@@ -128,6 +128,7 @@ def lane_text(lane):
         return ["Lane: not found"]
     side = "right" if lane.offset_m > 0 else "left"
     lines = [f"Offset: {abs(lane.offset_m):.2f} m {side}", f"Lane lines: {lane.status}"]
+    lines.append(f"Confidence: {lane.confidence:.2f}" + ("" if lane.reliable else " LOW CONFIDENCE"))
     if lane.radius_m is not None:
         lines.append("Curve R: straight" if lane.radius_m > 2000 else f"Curve R: {lane.radius_m:.0f} m")
     return lines
@@ -176,7 +177,7 @@ def _plt():
     return plt
 
 
-def plot_grouped_bars(labels, series, title, ylabel, out_path, ylim=(0, 1)):
+def plot_grouped_bars(labels, series, title, ylabel, out_path, ylim=(0, 1.12)):
     """series — словарь {название метрики: [значения по labels]}."""
     plt = _plt()
     x = np.arange(len(labels))

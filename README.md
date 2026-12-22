@@ -16,7 +16,7 @@ venv\Scripts\activate            # Windows (Linux/Mac: source venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-Видео кладутся в `data/` (в git их нет, слишком большие): `shadow.mp4` (день, солнце и тени, повороты), `rain.mp4` (пасмурно, мокрый асфальт), `night.mp4` (ночь), `snow.mp4` (снег на дороге).
+Видео кладутся в `data/` (в git их нет, слишком большие): `shadow.mp4` (день, солнце и тени, повороты), `rain.mp4` (пасмурно, мокрый асфальт), `night.mp4` (ночь), `snow.mp4` (снег на дороге). Ещё три видео берутся из открытого набора Udacity [CarND-Advanced-Lane-Lines](https://github.com/udacity/CarND-Advanced-Lane-Lines) (MIT): `project_video.mp4` → `highway.mp4`, `challenge_video.mp4` → `underpass.mp4`, `harder_challenge_video.mp4` → `mountain.mp4`.
 
 ```bash
 python src/pipeline.py --input data/shadow.mp4              # results/shadow_out.mp4 — маска, полоса, смещение
@@ -28,7 +28,7 @@ python src/pipeline.py --input data/rain.mp4 --no-lanes     # только се�
 python src/birdseye.py --input data/shadow.mp4 --frame 115  # подобрать трапецию вида сверху
 ```
 
-На выходном кадре: зелёная маска разметки, полупрозрачная заливка полосы, жёлтые найденные линии (оранжевая — достроенная по ширине полосы), белая точка — центр полосы, пурпурная — центр машины, вверху слева смещение в метрах, вверху справа вид сверху.
+На выходном кадре: зелёная маска разметки, полупрозрачная заливка полосы, жёлтые найденные линии (оранжевая — достроенная по ширине полосы), белая точка — центр полосы, пурпурная — центр машины, вверху слева смещение в метрах, вверху справа вид сверху. Если программа не уверена в результате (`Confidence` ниже 0,5), полоса серая и пишется `LOW CONFIDENCE`.
 
 Все параметры (пороги, ROI, размеры ядер, трапеция вида сверху, параметры полосы и сглаживания) лежат в `configs/config.yaml`. Для отдельного видео их можно переопределить в `configs/videos/<имя видео>.yaml` (например, ROI и трапецию под другую камеру), файл подхватывается автоматически.
 
@@ -77,9 +77,10 @@ results/                картинки и метрики (видео в git н
 ## Оценка полосы (РК2)
 
 ```bash
-python src/evaluate.py lanes              # 4 видео × (hough, poly) × (none, ma, kalman) + кадры для проверки
+python src/evaluate.py lanes              # все видео из data/ × (hough, poly) × (none, ma, kalman) + кадры для проверки
 python src/evaluate.py review             # ручная проверка 50 кадров на видео (y — верно, n — неверно)
 python src/evaluate.py review-summary     # доля кадров с верно найденной разметкой
+python src/evaluate.py confidence         # проверка оценки уверенности по ручным оценкам
 python src/evaluate.py lanes-robustness   # шум, темнота, засветка, блик, размытие, перекрытие
 ```
 

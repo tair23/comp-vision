@@ -1,0 +1,20 @@
+
+Ручная проверка — доля кадров с верно найденной полосой:
+video      frames  hough_correct_pct  poly_correct_pct
+shadow     50      86.000             82.000          
+rain       50      24.000             18.000          
+night      50      58.000             48.000          
+snow       50      2.000              2.000           
+highway    50      100.000            100.000         
+underpass  50      84.000             100.000         
+mountain   50      78.000             68.000          
+Таблица и график: C:\Users\Jalil\Desktop\unik-zadaniya\comp-vision\results\metrics
+
+Уверенность против ручной проверки (порог 0.5):
+video      method  frames  correct_all  confident  confident_correct  unsure  unsure_correct
+highway    hough   50      50           44         44                 6       6             
+underpass  hough   50      42           40         34                 10      8             
+mountain   hough   50      39           25         25                 25      14            
+highway    poly    50      50           47         47                 3       3             
+underpass  poly    50      50           48         48                 2       2             
+mountain   poly    50      34           29         25                 21      9             

@@ -1,0 +1,8 @@
+Настройки для видео: configs\videos\underpass.yaml
+Кадров: 484 | среднее время: 32.1 мс/кадр (31.1 FPS) | результат: C:\Users\Jalil\Desktop\unik-zadaniya\comp-vision\results\underpass_out.mp4
+Настройки для видео: configs\videos\highway.yaml
+Кадров: 400 | среднее время: 32.0 мс/кадр (31.2 FPS) | результат: C:\Users\Jalil\Desktop\unik-zadaniya\comp-vision\results\highway_debug.mp4
+Настройки для видео: configs\videos\mountain.yaml
+Кадров: 1199 | среднее время: 29.5 мс/кадр (33.9 FPS) | результат: C:\Users\Jalil\Desktop\unik-zadaniya\comp-vision\results\mountain_out.mp4
+Настройки для видео: configs\videos\highway.yaml
+Кадров: 1260 | среднее время: 28.7 мс/кадр (34.8 FPS) | результат: C:\Users\Jalil\Desktop\unik-zadaniya\comp-vision\results\highway_out.mp4

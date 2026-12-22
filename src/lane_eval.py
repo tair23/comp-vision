@@ -47,6 +47,36 @@ def _write_csv(path, rows):
             w.writerow({k: f"{v:.4f}" if isinstance(v, float) else v for k, v in r.items()})
 
 
+def _merge_csv(path, rows, keys):
+    """Дописывает новые строки к сохранённой таблице: строки других видео остаются как были.
+    Поэтому одно видео можно пересчитать отдельно (--name), не теряя результаты остальных."""
+    old = []
+    if path.exists():
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                for k, v in r.items():
+                    try:
+                        r[k] = float(v)
+                    except ValueError:
+                        pass
+                old.append(r)
+    fresh = {tuple(r[k] for k in keys) for r in rows}
+    merged = [r for r in old if tuple(r[k] for k in keys) not in fresh] + rows
+    _write_csv(path, merged)
+    return merged
+
+
+def _with_data(names):
+    """Только те видео, файлы которых есть в data/ (в git видео не хранятся)."""
+    have = [n for n in names if any(DATA_DIR.glob(f"{n}.*"))]
+    for n in names:
+        if n not in have:
+            print(f"{n}: нет видео в {DATA_DIR}, пропуск (прежние результаты сохраняются)")
+    if not have:
+        raise SystemExit("Нет ни одного видео в data/.")
+    return have
+
+
 def _print_table(rows, cols):
     fmt = lambda v: f"{v:.3f}" if isinstance(v, float) else str(v)
     widths = [max(len(c), *(len(fmt(r[c])) for r in rows)) for c in cols]
@@ -119,7 +149,8 @@ def run_video(name, cfg_path, save_review=True):
                 "both_raw": int(lane.raw[0] is not None and lane.raw[1] is not None),
                 "any_raw": int(lane.raw[0] is not None or lane.raw[1] is not None),
                 "offset_m": lane.offset_m, "radius_m": lane.radius_m,
-                "residual_px": float(np.mean(res)) if res else None, "lane_ms": dt * 1000,
+                "residual_px": float(np.mean(res)) if res else None,
+                "confidence": lane.confidence, "lane_ms": dt * 1000,
             })
         if idx in review:
             imgs = []
@@ -152,7 +183,7 @@ def summarize(name, per_frame, seg_t):
 
 
 def cmd_lanes(args, cfg_path):
-    names = [args.name] if args.name else eval_videos(cfg_path)
+    names = _with_data([args.name] if args.name else eval_videos(cfg_path))
     all_rows, series = [], {}
     for name in names:
         print(f"\n=== {name} ===")
@@ -166,7 +197,7 @@ def cmd_lanes(args, cfg_path):
         _print_table(rows, ["method", "smoothing", "detected_pct", "both_pct", "jitter_m",
                             "residual_px", "fps"])
         print(f"сегментация: {seg_t * 1000:.1f} мс/кадр")
-    _write_csv(OUT_DIR / "lanes_summary.csv", all_rows)
+    all_rows = _merge_csv(OUT_DIR / "lanes_summary.csv", all_rows, ("video", "method", "smoothing"))
     plot_lanes(all_rows, series)
     print(f"\nТаблицы и графики: {OUT_DIR}")
 
@@ -328,6 +359,34 @@ def cmd_review_summary(args, cfg_path):
     print(f"Таблица и график: {OUT_DIR}")
 
 
+def cmd_confidence(args, cfg_path):
+    """Проверка оценки уверенности: сравнивает её с ручными оценками кадров.
+    Если уверенность полезна, среди уверенных кадров верных больше, чем среди неуверенных."""
+    thr = load_config(cfg_path)["lanes"]["conf_min"]
+    rows = []
+    for method in METHODS:
+        for name in eval_videos(cfg_path):
+            labels, frames = REVIEW_DIR / name / "labels.csv", OUT_DIR / "lanes" / f"{name}_{method}_kalman.csv"
+            if not labels.exists() or not frames.exists():
+                continue
+            with open(frames, encoding="utf-8") as f:
+                conf = {int(r["frame"]): float(r["confidence"]) for r in csv.DictReader(f) if r.get("confidence")}
+            if not conf:
+                continue                         # видео посчитано до появления уверенности
+            with open(labels, encoding="utf-8") as f:
+                pairs = [(conf[int(r["frame"][6:])] >= thr, int(r[method])) for r in csv.DictReader(f)]
+            sure, unsure = [ok for c, ok in pairs if c], [ok for c, ok in pairs if not c]
+            rows.append({"video": name, "method": method, "frames": len(pairs),
+                         "correct_all": sum(sure) + sum(unsure),
+                         "confident": len(sure), "confident_correct": sum(sure),
+                         "unsure": len(unsure), "unsure_correct": sum(unsure)})
+    if not rows:
+        raise SystemExit("Нет данных: сначала python src/evaluate.py lanes и review")
+    print(f"\nУверенность против ручной проверки (порог {thr}):")
+    _print_table(rows, list(rows[0]))
+    _write_csv(OUT_DIR / "confidence_check.csv", rows)
+
+
 # --------------------------- lanes-robustness ---------------------------
 
 def cmd_lanes_robustness(args, cfg_path):
@@ -337,7 +396,7 @@ def cmd_lanes_robustness(args, cfg_path):
     from evaluate import OCCLUDER, PERTURBATIONS
 
     rows = []
-    for name in ([args.name] if args.name else eval_videos(cfg_path)):
+    for name in _with_data([args.name] if args.name else eval_videos(cfg_path)):
         cfg = load_config(cfg_path, name)
         start, frames = segment_range(cfg)
         idxs = sorted(review_indices(start, frames, cfg["evaluation"]["review_frames"]))
@@ -383,13 +442,17 @@ def cmd_lanes_robustness(args, cfg_path):
     print("\nУстойчивость поиска полосы (доля кадров, где результат совпал с чистым кадром, %):")
     cols = ["video", "method", "found_original_pct"] + [f"{p}_same_pct" for p in PERTURBATIONS if p != "original"]
     _print_table(rows, cols)
-    _write_csv(OUT_DIR / "lanes_robustness.csv", rows)
-    perts = [p for p in PERTURBATIONS if p != "original"]
+    rows = _merge_csv(OUT_DIR / "lanes_robustness.csv", rows, ("video", "method"))
+    plot_robustness(rows)
+    print(f"Таблица и графики: {OUT_DIR}")
+
+
+def plot_robustness(rows):
+    perts = [k[:-len("_same_pct")] for k in rows[0] if k.endswith("_same_pct")]
     vis.plot_grouped_bars(perts, {f"{r['video']} ({r['method']})": [r[f"{p}_same_pct"] / 100 for p in perts]
                                   for r in rows if r["method"] == "poly"},
                           "Устойчивость поиска полосы к помехам (poly)", "доля совпавших кадров",
                           OUT_DIR / "lanes_robustness.png")
-    print(f"Таблица и графики: {OUT_DIR}")
 
 
 def register(sub):
@@ -401,8 +464,9 @@ def register(sub):
     p.add_argument("--name")
     p.add_argument("--redo", action="store_true", help="переоценить уже проверенные кадры")
     sub.add_parser("review-summary", help="РК2: итог ручной проверки")
+    sub.add_parser("confidence", help="РК2: проверка оценки уверенности по ручным оценкам")
     p = sub.add_parser("lanes-robustness", help="РК2: устойчивость поиска полосы к помехам")
     p.add_argument("--name")
     sub.add_parser("smoothing", help="РК2: скользящее среднее и Калман на синтетической линии")
-    return {"lanes": cmd_lanes, "review": cmd_review, "review-summary": cmd_review_summary,
+    return {"lanes": cmd_lanes, "review": cmd_review, "review-summary": cmd_review_summary, "confidence": cmd_confidence,
             "lanes-robustness": cmd_lanes_robustness, "smoothing": cmd_smoothing}

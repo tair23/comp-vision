@@ -1,0 +1,58 @@
+Настройки для видео: configs\videos\underpass.yaml
+
+Устойчивость поиска полосы (доля кадров, где результат совпал с чистым кадром, %):
+video      method  found_original_pct  noise_same_pct  dark_same_pct  bright_same_pct  glare_same_pct  motion_blur_same_pct  occlusion_same_pct
+underpass  hough   98.000              24.000          68.000         66.000           54.000          64.000                52.000            
+underpass  poly    98.000              16.000          86.000         88.000           56.000          76.000                62.000            
+Таблица и графики: C:\Users\Jalil\AppData\Local\Temp\claude\s\842843447169\scratchpad\rob\underpass
+Настройки для видео: configs\videos\highway.yaml
+
+Устойчивость поиска полосы (доля кадров, где результат совпал с чистым кадром, %):
+video    method  found_original_pct  noise_same_pct  dark_same_pct  bright_same_pct  glare_same_pct  motion_blur_same_pct  occlusion_same_pct
+highway  hough   98.000              72.000          92.000         72.000           92.000          86.000                50.000            
+highway  poly    100.000             92.000          92.000         92.000           96.000          94.000                94.000            
+Таблица и графики: C:\Users\Jalil\AppData\Local\Temp\claude\s\842843447169\scratchpad\rob\highway
+Настройки для видео: configs\videos\mountain.yaml
+
+Устойчивость поиска полосы (доля кадров, где результат совпал с чистым кадром, %):
+video     method  found_original_pct  noise_same_pct  dark_same_pct  bright_same_pct  glare_same_pct  motion_blur_same_pct  occlusion_same_pct
+mountain  hough   96.000              64.000          60.000         50.000           62.000          64.000                48.000            
+mountain  poly    98.000              66.000          68.000         66.000           64.000          70.000                52.000            
+Таблица и графики: C:\Users\Jalil\AppData\Local\Temp\claude\s\842843447169\scratchpad\rob\mountain
+Настройки для видео: configs\videos\underpass.yaml
+Настройки для видео: configs\videos\highway.yaml
+Настройки для видео: configs\videos\mountain.yaml
+параллельная часть, с: 134
+Настройки для видео: configs\videos\highway.yaml
+highway: сегментация 21.7 мс (180 кадров, отдельный замер)
+Настройки для видео: configs\videos\underpass.yaml
+underpass: сегментация 21.6 мс (180 кадров, отдельный замер)
+Настройки для видео: configs\videos\mountain.yaml
+mountain: сегментация 23.9 мс (180 кадров, отдельный замер)
+video      method  smoothing  frames  detected_pct  both_pct  jitter_m  residual_px  lane_ms  fps   
+highway    hough   none       1260    99.841        90.635    0.137     9.550        7.669    34.047
+highway    hough   ma         1260    100.000       90.635    0.016     9.550        7.251    34.538
+highway    hough   kalman     1260    100.000       90.635    0.029     9.550        7.126    34.688
+highway    poly    none       1260    99.921        98.095    0.052     5.967        3.435    39.781
+highway    poly    ma         1260    100.000       98.333    0.011     5.934        3.451    39.757
+highway    poly    kalman     1260    100.000       98.016    0.016     5.980        3.452    39.754
+underpass  hough   none       484     98.760        59.298    0.172     10.558       10.224   31.399
+underpass  hough   ma         484     100.000       59.298    0.020     10.558       9.722    31.903
+underpass  hough   kalman     484     100.000       59.298    0.053     10.558       9.708    31.916
+underpass  poly    none       484     98.760        92.769    0.079     7.227        4.449    38.354
+underpass  poly    ma         484     100.000       91.736    0.016     7.091        4.478    38.311
+underpass  poly    kalman     484     100.000       92.769    0.027     6.993        4.500    38.280
+mountain   hough   none       1199    95.663        57.548    0.333     13.704       16.751   24.593
+mountain   hough   ma         1199    100.000       57.548    0.051     13.704       16.302   24.867
+mountain   hough   kalman     1199    99.750        57.548    0.098     13.704       16.288   24.876
+mountain   poly    none       1199    97.498        66.806    0.309     10.752       5.514    33.984
+mountain   poly    ma         1199    100.000       67.473    0.049     10.803       5.490    34.012
+mountain   poly    kalman     1199    100.000       64.554    0.100     11.111       5.481    34.023
+video      method  found_original_pct  noise_same_pct  dark_same_pct  bright_same_pct  glare_same_pct  motion_blur_same_pct  occlusion_same_pct
+highway    hough   98.000              72.000          92.000         72.000           92.000          86.000                50.000            
+highway    poly    100.000             92.000          92.000         92.000           96.000          94.000                94.000            
+underpass  hough   98.000              24.000          68.000         66.000           54.000          64.000                52.000            
+underpass  poly    98.000              16.000          86.000         88.000           56.000          76.000                62.000            
+mountain   hough   96.000              64.000          60.000         50.000           62.000          64.000                48.000            
+mountain   poly    98.000              66.000          68.000         66.000           64.000          70.000                52.000            
+всего, с: 179

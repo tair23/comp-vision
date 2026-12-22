@@ -369,6 +369,8 @@ class LaneResult:
     width_px: float = None
     radius_m: float = None
     status: str = "none"             # both | left | right | none
+    confidence: float = 0.0          # 0..1, см. LaneTracker._confidence
+    reliable: bool = True            # confidence >= conf_min
     debug: dict = field(default_factory=dict)
 
 
@@ -392,6 +394,7 @@ class LaneTracker:
     def reset(self):
         self.width_px = self.default_width
         self.prev = (None, None)
+        self.conf = 0.0
         for s in self.smoothers:
             s.reset()
 
@@ -441,6 +444,28 @@ class LaneTracker:
         self.smoothers[0].reset()
         return None, right
 
+    def _confidence(self, warped, raw, left, right):
+        """Уверенность в полосе (0..1), сглаженная по кадрам. На кадре это произведение:
+        - опора: по каждой стороне — измерена ли линия на этом кадре (а не удержана
+          сглаживанием и не достроена) и какую часть высоты занимают её точки;
+        - чистота: какая доля пикселей маски лежит возле найденных линий. Если маска
+          забита тенями, кустами или колеями, линии объясняют лишь малую её часть."""
+        h = warped.shape[0]
+        support = 0.0
+        for line, sm, out in zip(raw, self.smoothers, (left, right)):
+            if line is not None and out is not None and sm.missing == 0 and sm.rejected == 0:
+                span = (line.y_range[1] - line.y_range[0]) / h
+                support += 0.5 * min(1.0, span / self.cfg["conf_min_span"])
+        nz_y, nz_x = np.nonzero(warped)
+        lines = [ln for ln in (left, right) if ln is not None]
+        clean = 0.0
+        if len(nz_y) and lines:
+            dist = np.min([np.abs(nz_x - ln.x(nz_y)) for ln in lines], axis=0)
+            clean = float(np.mean(dist < 0.15 * self.width_px))
+        a = self.cfg["conf_ema"]
+        self.conf = (1 - a) * self.conf + a * support * clean
+        return self.conf
+
     def update(self, mask):
         warped = self.bev.warp(mask)
         vx = self.bev.vehicle_x
@@ -463,7 +488,9 @@ class LaneTracker:
         left, right = self._sanity_smoothed(left, right, raw)
         self.prev = (left, right)
 
-        res = LaneResult(warped, raw, debug=debug)
+        res = LaneResult(warped, raw, debug=debug,
+                         confidence=self._confidence(warped, raw, left, right))
+        res.reliable = res.confidence >= self.cfg["conf_min"]
         y = self.ys[0]
         if left is None and right is None:
             return res

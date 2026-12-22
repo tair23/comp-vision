@@ -16,7 +16,7 @@ venv\Scripts\activate            # Windows (Linux/Mac: source venv/bin/activate)
 pip install -r requirements.txt
 ```
 
-Видео кладутся в `data/` (в git их нет, слишком большие): `shadow.mp4` (день, солнце и тени, повороты), `rain.mp4` (пасмурно, мокрый асфальт), `night.mp4` (ночь), `snow.mp4` (снег на дороге). Ещё три видео берутся из открытого набора Udacity [CarND-Advanced-Lane-Lines](https://github.com/udacity/CarND-Advanced-Lane-Lines) (MIT): `project_video.mp4` → `highway.mp4`, `challenge_video.mp4` → `underpass.mp4`, `harder_challenge_video.mp4` → `mountain.mp4`.
+Видео кладутся в `data/` (в git лежат только `highway.mp4`, `underpass.mp4` и `mountain.mp4`): `shadow.mp4` (день, солнце и тени, повороты), `rain.mp4` (пасмурно, мокрый асфальт), `night.mp4` (ночь), `snow.mp4` (снег на дороге). Ещё три видео берутся из открытого набора Udacity [CarND-Advanced-Lane-Lines](https://github.com/udacity/CarND-Advanced-Lane-Lines) (MIT): `project_video.mp4` → `highway.mp4`, `challenge_video.mp4` → `underpass.mp4`, `harder_challenge_video.mp4` → `mountain.mp4`.
 
 ```bash
 python src/pipeline.py --input data/shadow.mp4              # results/shadow_out.mp4 — маска, полоса, смещение
